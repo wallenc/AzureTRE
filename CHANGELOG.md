@@ -24,6 +24,9 @@ BUG FIXES:
 * Accept traffic to the core storage account only through its private endpoints and from trusted Azure services. Add private endpoints for the queue and table services, which the Airlock notifier Logic App uses. The Logic App reaches its content share through the virtual network, and Nexus keeps its boot diagnostics in managed storage.
   The notifier uses the AzureRM provider 4.57.0, which updates the Logic App in one request with all its app settings.
   (`core` 0.20.0, `tre-shared-service-airlock-notifier` 1.0.15, `tre-shared-service-sonatype-nexus` 3.11.6) ([#5294](https://github.com/microsoft/AzureTRE/issues/5294))
+* Stop a workspace uninstall from failing when its Recovery Services Vault has Always-on (mandatory) soft delete enabled. Azure keeps a just-deleted backup item in a soft-deleted state for a fixed retention period (commonly 14 days) and does not let the vault be deleted until that period elapses, regardless of `delete_backups_on_uninstall`.
+  The uninstall previously retried the vault delete for a few minutes and then failed. It now detects Always-on soft delete up front, retains the vault and its resource group, and reports that the vault can be deleted once Azure purges the soft-deleted data.
+  (`tre-workspace-base` 2.12.6, `tre-workspace-unrestricted` 0.15.5, `tre-workspace-airlock-import-review` 0.18.5)
 
 ## (0.30.0)
 **BREAKING CHANGES**

@@ -163,6 +163,25 @@ remove_from_state() {
 }
 
 if [ "${DELETE_BACKUPS}" == "true" ]; then
+  # Azure's "Always-on" (mandatory) soft delete cannot be disabled, and it retains a
+  # deleted backup item for a fixed number of days (14 by default) before Azure purges
+  # it and allows the vault to be deleted. No API call can shorten that window, so the
+  # bounded retry loop below cannot succeed on a vault enrolled in Always-on soft
+  # delete. Detect that case up front and retain the vault instead of looping for
+  # several minutes and then failing the uninstall.
+  soft_delete_state=$(az backup vault show --name "${vault_name}" --resource-group "${vault_resource_group}" \
+    --query "properties.securitySettings.softDeleteSettings.softDeleteState" --output tsv)
+  if [ "${soft_delete_state}" == "AlwaysON" ]; then
+    echo "Recovery Services Vault ${vault_name} has Always-on soft delete enabled. Azure retains the" \
+      "backup data that was just deleted for a fixed retention period (commonly 14 days) before it is" \
+      "purged, and the vault cannot be deleted until then - no script or API call can shorten this" \
+      "window. The vault and its resource group will be retained; delete the vault manually (or re-run" \
+      "the uninstall) once the retention period has elapsed and Azure has purged the soft-deleted items."
+    remove_from_state "${backup_resources[@]}" "azurerm_resource_group.ws"
+    popd > /dev/null
+    exit 0
+  fi
+
   # Unregister the backup containers and delete the vault (retried because the
   # unregister can briefly return CloudInternalError), then let Terraform destroy the
   # rest of the workspace including its resource group.
