@@ -126,6 +126,11 @@ INVALID_AUTH_PROVIDER = "Invalid authentication provider"
 INVALID_SIGNATURE = "Invalid token signature"
 EXPIRED_SIGNATURE = "Expired token signature"
 INVALID_TOKEN = "Invalid token"
+TOKEN_VERSION_MISMATCH = (
+    "Invalid token: the app registration issues v1.0 access tokens, but a v2.0 token is required. "
+    "Set the app's manifest api.requestedAccessTokenVersion to 2, for example with "
+    "'az ad app update --id <app-id> --set api.requestedAccessTokenVersion=2', then sign in again."
+)
 
 UNABLE_TO_REPLACE_CURRENT_TEMPLATE = "Unable to replace the existing 'current' template with this name"
 UNABLE_TO_PROCESS_REQUEST = "Unable to process request"

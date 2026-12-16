@@ -24,6 +24,8 @@ BUG FIXES:
 * Accept traffic to the core storage account only through its private endpoints and from trusted Azure services. Add private endpoints for the queue and table services, which the Airlock notifier Logic App uses. The Logic App reaches its content share through the virtual network, and Nexus keeps its boot diagnostics in managed storage.
   The notifier uses the AzureRM provider 4.57.0, which updates the Logic App in one request with all its app settings.
   (`core` 0.20.0, `tre-shared-service-airlock-notifier` 1.0.15, `tre-shared-service-sonatype-nexus` 3.11.6) ([#5294](https://github.com/microsoft/AzureTRE/issues/5294))
+* Return a specific `Invalid token` detail when a workspace or core app registration issues v1.0 access tokens instead of v2.0. This happens when an app registration's `api.requestedAccessTokenVersion` manifest property is unset or `1`, most commonly for a workspace application created manually rather than via `devops/scripts/aad/create_workspace_application.sh`.
+  Previously this always failed with a generic `Invalid token` error with no indication of the cause. The message now explains the mismatch and gives the `az ad app update --id <app-id> --set api.requestedAccessTokenVersion=2` command to fix it. (`api` 0.29.1)
 
 ## (0.30.0)
 **BREAKING CHANGES**

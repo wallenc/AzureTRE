@@ -4,7 +4,7 @@ import pytest
 from unittest.mock import MagicMock, patch
 from pydantic import ValidationError
 
-from auth.exceptions import TokenExpired, TokenInvalid, TokenSignatureInvalid
+from auth.exceptions import TokenExpired, TokenInvalid, TokenSignatureInvalid, TokenVersionMismatch
 from auth.models import AuthenticatedUser
 from auth.token_validator import TokenValidator, TokenValidatorConfig
 
@@ -205,6 +205,7 @@ class TestTokenValidatorValidate:
                 validator.validate("wrong-audience.jwt.token")
 
     def test_raises_token_invalid_on_issuer_mismatch(self):
+        """An issuer mismatch that is not a v1.0/v2.0 token version difference stays TokenInvalid."""
         import jwt as pyjwt
 
         signing_key = MagicMock()
@@ -213,10 +214,28 @@ class TestTokenValidatorValidate:
 
         with patch(
             "auth.token_validator.jwt.decode",
-            side_effect=pyjwt.InvalidIssuerError("wrong issuer"),
+            # First call (full validation) fails on issuer; second call (peeking at the
+            # unverified claims to build a better error message) finds a v2.0 token, so
+            # the mismatch is something else and the original generic error is kept.
+            side_effect=[pyjwt.InvalidIssuerError("wrong issuer"), {"ver": "2.0"}],
         ):
             with pytest.raises(TokenInvalid):
                 validator.validate("wrong-issuer.jwt.token")
+
+    def test_raises_token_version_mismatch_on_v1_token(self):
+        """A v1.0 access token (wrong issuer format) raises the specific TokenVersionMismatch."""
+        import jwt as pyjwt
+
+        signing_key = MagicMock()
+        mock_client = _make_mock_jwks_client(signing_key)
+        validator = _make_validator(mock_client)
+
+        with patch(
+            "auth.token_validator.jwt.decode",
+            side_effect=[pyjwt.InvalidIssuerError("wrong issuer"), {"ver": "1.0"}],
+        ):
+            with pytest.raises(TokenVersionMismatch):
+                validator.validate("v1-token.jwt.token")
 
     def test_raises_token_invalid_on_algorithm_confusion(self):
         """Tokens using an unexpected algorithm (e.g. 'none' or HS256) must be rejected."""

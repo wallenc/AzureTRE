@@ -3,7 +3,7 @@ from typing import Optional
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from auth.exceptions import AuthError, TokenExpired, TokenSignatureInvalid
+from auth.exceptions import AuthError, TokenExpired, TokenSignatureInvalid, TokenVersionMismatch
 from auth.models import AuthenticatedUser
 from auth.registry import get_core_validator
 from resources import strings
@@ -20,6 +20,8 @@ def _to_http_exception(exc: AuthError) -> HTTPException:
         detail = strings.EXPIRED_SIGNATURE
     elif isinstance(exc, TokenSignatureInvalid):
         detail = strings.INVALID_SIGNATURE
+    elif isinstance(exc, TokenVersionMismatch):
+        detail = strings.TOKEN_VERSION_MISMATCH
     else:
         detail = strings.INVALID_TOKEN
     return HTTPException(

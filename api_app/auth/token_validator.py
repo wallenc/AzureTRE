@@ -4,7 +4,7 @@ from typing import Optional
 import jwt
 from jwt import PyJWKClient
 
-from auth.exceptions import TokenExpired, TokenInvalid, TokenSignatureInvalid
+from auth.exceptions import TokenExpired, TokenInvalid, TokenSignatureInvalid, TokenVersionMismatch
 from auth.models import AuthenticatedUser
 
 
@@ -73,6 +73,24 @@ class TokenValidator:
             raise TokenExpired("Token expired") from exc
         except jwt.InvalidSignatureError as exc:
             raise TokenSignatureInvalid("Token signature invalid") from exc
+        except jwt.InvalidIssuerError as exc:
+            # A v1.0 access token has a different issuer format
+            # (https://sts.windows.net/<tenant>/) than the v2.0 issuer we require
+            # (https://login.microsoftonline.com/<tenant>/v2.0), so it fails the
+            # issuer check above. Peek at the (already signature-verified) claims
+            # without re-checking audience/issuer/expiry to see whether that's the
+            # specific cause, so we can raise an actionable error instead of a
+            # generic one. The token is rejected either way; this only affects
+            # which error message is returned.
+            unverified_claims = jwt.decode(
+                token,
+                signing_key.key,
+                algorithms=["RS256"],
+                options={"verify_signature": True, "verify_aud": False, "verify_iss": False, "verify_exp": False},
+            )
+            if unverified_claims.get("ver") == "1.0":
+                raise TokenVersionMismatch("Token is a v1.0 access token; a v2.0 token is required") from exc
+            raise TokenInvalid(f"Token invalid: {exc}") from exc
         except jwt.InvalidTokenError as exc:
             raise TokenInvalid(f"Token invalid: {exc}") from exc
 
