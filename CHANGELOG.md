@@ -24,6 +24,10 @@ BUG FIXES:
 * Accept traffic to the core storage account only through its private endpoints and from trusted Azure services. Add private endpoints for the queue and table services, which the Airlock notifier Logic App uses. The Logic App reaches its content share through the virtual network, and Nexus keeps its boot diagnostics in managed storage.
   The notifier uses the AzureRM provider 4.57.0, which updates the Logic App in one request with all its app settings.
   (`core` 0.20.0, `tre-shared-service-airlock-notifier` 1.0.15, `tre-shared-service-sonatype-nexus` 3.11.6) ([#5294](https://github.com/microsoft/AzureTRE/issues/5294))
+* Refresh the Alpine `ca-certificates` package in both Gitea Dockerfiles before any custom CA certificate is installed, and stop defaulting `CERTIFICATE_URL` to the DigiCert Baltimore CyberTrust Root.
+  That root certificate expired in May 2025, and fetching it over HTTPS from `www.digicert.com` fails on these images' stale CA trust store with a confusing `self signed certificate in certificate chain` error, blocking any first-time (cache-miss) build of either bundle.
+  Azure Database for MySQL's current CA roots are already included in an up-to-date Alpine `ca-certificates` package, so the fetch is no longer needed by default. `CERTIFICATE_URL` remains available for anyone who needs to trust a custom CA (for example behind a TLS-inspecting proxy).
+  (`tre-shared-service-gitea` 1.2.7, `tre-workspace-service-gitea` 2.0.2)
 
 ## (0.30.0)
 **BREAKING CHANGES**
